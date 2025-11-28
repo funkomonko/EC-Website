@@ -91,9 +91,19 @@ class KerasGCNRegressor(tf.keras.Model):
 
 
 # -----------------------------
-# MODEL LOADING
+# MODEL & CSV RELATIVE PATHS
 # -----------------------------
-MODEL_PATH = r"C:\Users\email\OneDrive\Desktop\EC Project\best_model_multi_target\best_model.keras"
+import os
+
+# Folder where this file (model_utils.py) lives: /website
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# Project root (one level above /website)
+PROJECT_ROOT = os.path.abspath(os.path.join(BASE_DIR, os.pardir))
+
+# Correct relative paths:
+MODEL_PATH = os.path.join(PROJECT_ROOT, "best_model_multi_target", "best_model.keras")
+QM9_CSV_PATH = os.path.join(PROJECT_ROOT, "qm9.csv")
 
 def load_model_with_custom_layers():
     custom_objects = {
@@ -102,12 +112,6 @@ def load_model_with_custom_layers():
     }
     model = tf.keras.models.load_model(MODEL_PATH, custom_objects=custom_objects)
     return model
-
-
-# -----------------------------
-# QM9 LOOKUP LOADING
-# -----------------------------
-QM9_CSV_PATH = r"C:\Users\email\OneDrive\Desktop\EC Project\qm9.csv"
 
 # Must match your column order exactly:
 QM9_TARGET_COLS = ["mu","alpha","homo","lumo","gap","r2","zpve","u0","u298","h298","g298","cv"]
