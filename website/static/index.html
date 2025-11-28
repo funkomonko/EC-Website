@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QM9 Predictor</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --primary: #4facfe;
+      --secondary: #00f2fe;
+      --bg-dark: #121212;
+      --card-bg: rgba(255, 255, 255, 0.05);
+      --tile-bg: rgba(255, 255, 255, 0.1);
+      --text-main: #ffffff;
+      --text-muted: #aaaaaa;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: var(--text-main);
+      padding: 20px;
+    }
+
+    .container {
+      background: var(--card-bg);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 40px;
+      border-radius: 20px;
+      width: 100%;
+      max-width: 600px;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+      text-align: center;
+    }
+
+    h2 {
+      font-weight: 600;
+      margin-bottom: 5px;
+      background: linear-gradient(to right, var(--primary), var(--secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    p { color: var(--text-muted); margin-bottom: 25px; font-size: 0.9rem; }
+
+    .input-group { display: flex; gap: 10px; margin-bottom: 30px; }
+
+    input {
+      flex-grow: 1;
+      padding: 12px 15px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(0, 0, 0, 0.2);
+      color: white;
+      font-size: 1rem;
+      outline: none;
+      transition: 0.3s;
+    }
+
+    input:focus { border-color: var(--primary); box-shadow: 0 0 10px rgba(79, 172, 254, 0.3); }
+
+    button {
+      padding: 12px 25px;
+      border: none;
+      border-radius: 8px;
+      background: linear-gradient(90deg, var(--primary), var(--secondary));
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    button:hover { transform: translateY(-2px); filter: brightness(1.1); }
+    button:active { transform: translateY(0); }
+
+    .results-area { text-align: left; }
+    
+    h3 {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 15px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    #results-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); 
+      gap: 15px;
+    }
+
+    .data-tile {
+      background: var(--tile-bg);
+      padding: 15px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.05);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s;
+    }
+
+    .data-tile:hover {
+      background: rgba(255, 255, 255, 0.15);
+      transform: scale(1.05);
+    }
+
+    .tile-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 5px;
+      text-align: center;
+    }
+
+    .tile-value {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--secondary);
+      word-break: break-all;
+    }
+
+    .status-msg {
+      width: 100%;
+      padding: 20px;
+      background: rgba(0,0,0,0.2);
+      border-radius: 10px;
+      text-align: center;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h2>QM9 Predictor</h2>
+    <p>Predict molecular properties instantly.</p>
+
+    <div class="input-group">
+      <input id="smiles" placeholder="Enter SMILES (e.g., CCO)" autocomplete="off">
+      <button onclick="predict()">Predict</button>
+    </div>
+
+    <div class="results-area">
+      <h3>Properties</h3>
+      <div id="results-grid">
+        <div class="status-msg">Enter a molecule to see results.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- CONFIGURATION START ---
+
+    // 1. ITEMS TO REMOVE: Add any exact JSON key here to hide it
+    const excludedKeys = ["model_version", "time", "generation_time"];
+
+    // 2. ITEMS TO RENAME: Map "database_key" : "Nice Label"
+    const propertyMap = {
+      "homo": "HOMO",
+      "lumo": "LUMO",
+      "gap": "Band Gap (eV)",
+      "alpha": "Polarizability",
+      "cv": "Heat Capacity",
+      "mu": "Dipole Moment",
+      "r2": "Spatial Extent",
+      "zpve": "Zero Point Energy",
+      "u0": "Internal Energy (0K)",
+      "u298": "Internal Energy (298K)",
+      "h298": "Enthalpy (298K)",
+      "g298": "Free Energy (298K)"
+    };
+
+    // --- CONFIGURATION END ---
+
+    async function predict() {
+      const smilesInput = document.getElementById("smiles");
+      const grid = document.getElementById("results-grid");
+      const smiles = smilesInput.value;
+
+      if (!smiles) {
+        grid.innerHTML = '<div class="status-msg" style="color:#ff4b4b">Please enter a SMILES string.</div>';
+        return;
+      }
+
+      grid.innerHTML = '<div class="status-msg">Calculating...</div>';
+
+      try {
+        const res = await fetch("/predict", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({smiles})
+        });
+
+        const data = await res.json();
+        grid.innerHTML = "";
+
+        for (const [key, rawValue] of Object.entries(data)) {
+          
+          // 1. Skip if the key is in our exclusion list
+          if (excludedKeys.includes(key)) continue;
+
+          // 2. Get the readable name from our map (or use original key if missing)
+          const label = propertyMap[key] || key;
+
+          // 3. Optional: Round numbers to 4 decimal places for cleaner look
+          let displayValue = rawValue;
+          if (typeof rawValue === 'number') {
+            displayValue = rawValue.toFixed(4);
+          }
+
+          const tileHTML = `
+            <div class="data-tile">
+              <span class="tile-label">${label}</span>
+              <span class="tile-value">${displayValue}</span>
+            </div>
+          `;
+          
+          grid.innerHTML += tileHTML;
+        }
+
+      } catch (error) {
+        grid.innerHTML = '<div class="status-msg" style="color:#ff4b4b">Error connecting to server.</div>';
+        console.error(error);
+      }
+    }
+  </script>
+</body>
+</html>
