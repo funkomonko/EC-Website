@@ -3,3 +3,4 @@ tensorflow
 numpy
 pandas
 rdkit
+gunicorn
